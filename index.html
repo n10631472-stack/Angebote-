@@ -1,0 +1,316 @@
+<title>Angebots-Einkaufszettel</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: eine schmale Spalte wie ein Kassenbon, Eingabe oben, Ergebnis nach Markt gruppiert darunter */
+:root {
+  --bg: #f3f5f2; --surface: #ffffff; --fg: #1b231e; --muted: #5d6b62; --line: #dde3de;
+  --accent: #0f7a55; --accent-fg: #ffffff; --warn-bg: #fff4d6; --warn-fg: #6b4e00; --save: #c0392b;
+  --s-aldi: #1d4f91; --s-lidl: #0050aa; --s-kaufland: #d8001b; --s-netto: #e2a400; --s-norma: #c4161c; --s-penny: #cd1719;
+  --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body: "Inter", system-ui, -apple-system, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121714; --surface: #1b221e; --fg: #e8efe9; --muted: #9aaba0; --line: #2c3631;
+  --accent: #3fbf8b; --accent-fg: #0c1410; --warn-bg: #3a3014; --warn-fg: #f3d68a; --save: #ff7b6b;
+  --s-aldi: #6f9ee0; --s-lidl: #5b9bf0; --s-kaufland: #ff6b6b; --s-netto: #f0c040; --s-norma: #ff7a7a; --s-penny: #ff6a5f;
+  color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #121714; --surface: #1b221e; --fg: #e8efe9; --muted: #9aaba0; --line: #2c3631;
+  --accent: #3fbf8b; --accent-fg: #0c1410; --warn-bg: #3a3014; --warn-fg: #f3d68a; --save: #ff7b6b;
+  --s-aldi: #6f9ee0; --s-lidl: #5b9bf0; --s-kaufland: #ff6b6b; --s-netto: #f0c040; --s-norma: #ff7a7a; --s-penny: #ff6a5f;
+  color-scheme: dark; }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 680px; margin: 0 auto; padding-block: 24px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 20px; }
+h1 { font-family: var(--display); font-weight: 800; font-size: 1.9rem; line-height: 1.1; margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+h2 { font-family: var(--display); font-weight: 600; font-size: 1.2rem; margin: 0; }
+.sub { color: var(--muted); margin: 6px 0 0; }
+.notice { background: var(--warn-bg); color: var(--warn-fg); border-radius: 10px; padding: 10px 14px; font-size: 0.9rem; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+label { font-size: 0.78rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+textarea { width: 100%; min-height: 120px; resize: vertical; font: inherit; color: var(--fg); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+textarea:focus, select:focus, button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+select { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+button { font: inherit; font-weight: 600; border: 0; border-radius: 10px; padding: 10px 16px; cursor: pointer; background: var(--accent); color: var(--accent-fg); }
+button.ghost { background: transparent; color: var(--accent); border: 1px solid var(--line); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 0.82rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); cursor: pointer; font-weight: 500; }
+.stores { display: flex; flex-wrap: wrap; gap: 8px; }
+.stores label { text-transform: none; letter-spacing: 0; font-size: 0.9rem; font-weight: 500; color: var(--fg); display: flex; gap: 6px; align-items: center; }
+.summary { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.total { font-family: var(--mono); font-weight: 700; font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+.store { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.store-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-left: 6px solid var(--store); gap: 10px; }
+.store-head h2 { color: var(--store); }
+.store-sum { font-family: var(--mono); font-weight: 700; font-variant-numeric: tabular-nums; }
+.item { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 16px; border-top: 1px dashed var(--line); }
+.item > div { min-width: 0; }
+.want { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.pname { font-weight: 600; overflow-wrap: anywhere; }
+.meta { color: var(--muted); font-size: 0.85rem; overflow-wrap: anywhere; }
+.price { font-family: var(--mono); font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.old { font-family: var(--mono); font-size: 0.8rem; color: var(--muted); text-decoration: line-through; text-align: right; }
+.alt { grid-column: 1 / -1; font-size: 0.82rem; color: var(--muted); }
+.alt b { color: var(--fg); font-weight: 600; }
+.missing { background: var(--surface); border: 1px dashed var(--line); border-radius: 14px; padding: 12px 16px; color: var(--muted); }
+.foot { color: var(--muted); font-size: 0.82rem; }
+.badge { display: inline-block; font-size: 0.7rem; padding: 1px 6px; border-radius: 6px; background: var(--warn-bg); color: var(--warn-fg); margin-left: 4px; }
+@media (prefers-reduced-motion: no-preference) { .store { animation: in .25s ease-out both; } @keyframes in { from { transform: translateY(4px); } to { transform: none; } } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Angebots-Einkaufszettel</h1>
+    <p class="sub">Schreib auf, was du brauchst. Die App sucht in den Wochenangeboten von Aldi Süd, Lidl, Kaufland, Netto, Norma und Penny das günstigste Angebot und sortiert deinen Einkauf nach Markt.</p>
+  </header>
+
+  <div class="notice" id="dataNotice">Lade Angebote …</div>
+
+  <section class="panel">
+    <label for="list">Was brauchst du? (eine Sache pro Zeile oder mit Komma)</label>
+    <textarea id="list" placeholder="z. B. Tomaten, Gurke, Milch, Butter, Kaffee"></textarea>
+    <div class="chips" id="quick" aria-label="Schnell hinzufügen"></div>
+    <div class="row">
+      <label for="maxStores" style="margin:0">Höchstens</label>
+      <select id="maxStores">
+        <option value="6">alle Märkte</option>
+        <option value="3">3 Märkte</option>
+        <option value="2" selected>2 Märkte</option>
+        <option value="1">1 Markt</option>
+      </select>
+      <button id="go" type="button">Einkaufszettel erstellen</button>
+      <button id="clear" type="button" class="ghost">Leeren</button>
+    </div>
+    <details>
+      <summary class="foot">Märkte auswählen</summary>
+      <div class="stores" id="storeBoxes" style="margin-top:8px"></div>
+    </details>
+  </section>
+
+  <section id="result" aria-live="polite" style="display:flex;flex-direction:column;gap:14px"></section>
+
+  <p class="foot" id="foot"></p>
+</div>
+
+<script>
+const STORES = ['Aldi Süd', 'Lidl', 'Kaufland', 'Netto', 'Norma', 'Penny'];
+const STORE_VAR = { 'Aldi Süd': '--s-aldi', 'Lidl': '--s-lidl', 'Kaufland': '--s-kaufland', 'Netto': '--s-netto', 'Norma': '--s-norma', 'Penny': '--s-penny' };
+const QUICK = ['Gemüse', 'Obst', 'Milch', 'Butter', 'Käse', 'Eier', 'Brot', 'Hähnchen', 'Hackfleisch', 'Nudeln', 'Kaffee', 'Toilettenpapier'];
+
+// Begriffe, die eine ganze Warengruppe meinen
+const GROUPS = {
+  gemuese: ['tomate', 'gurke', 'paprika', 'zwiebel', 'kartoffel', 'karotte', 'moehre', 'salat', 'brokkoli', 'zucchini', 'pilz', 'champignon', 'kohl', 'lauch', 'gemuese'],
+  obst: ['apfel', 'aepfel', 'banane', 'birne', 'traube', 'orange', 'mandarine', 'clementine', 'beere', 'kiwi', 'avocado', 'zitrone', 'obst'],
+  fleisch: ['haehnchen', 'huhn', 'hack', 'schwein', 'rind', 'steak', 'schnitzel', 'pute', 'fleisch'],
+  getraenke: ['wasser', 'saft', 'cola', 'limo', 'bier', 'wein', 'getraenk'],
+  drogerie: ['shampoo', 'duschgel', 'zahnpasta', 'deo', 'seife', 'waschmittel', 'spuelmittel', 'toilettenpapier', 'kuechenrolle'],
+};
+
+// BEISPIELDATEN: erfundene Preise, nur damit man die App ausprobieren kann.
+const SAMPLE = { sample: true, fetchedAt: null, offers: [
+  ['Aldi Süd','Rispentomaten','', '1 kg', 1.99, 2.79, 'Gemüse'], ['Lidl','Rispentomaten','', '500 g', 1.29, null, 'Gemüse'],
+  ['Netto','Salatgurke','', 'Stück', 0.49, 0.79, 'Gemüse'], ['Penny','Salatgurke','', 'Stück', 0.55, null, 'Gemüse'],
+  ['Kaufland','Paprika Mix','', '500 g', 1.49, 2.29, 'Gemüse'], ['Norma','Speisezwiebeln','', '2 kg', 1.39, null, 'Gemüse'],
+  ['Netto','Speisekartoffeln festkochend','', '2,5 kg', 2.49, 3.49, 'Gemüse'], ['Aldi Süd','Karotten','', '1 kg', 0.89, 1.19, 'Gemüse'],
+  ['Lidl','Brokkoli','', '500 g', 1.11, null, 'Gemüse'], ['Penny','Champignons braun','', '400 g', 1.59, 2.19, 'Gemüse'],
+  ['Kaufland','Bananen','Chiquita', '1 kg', 1.69, 1.99, 'Obst'], ['Lidl','Bananen','', '1 kg', 1.29, null, 'Obst'],
+  ['Aldi Süd','Äpfel Pink Lady','', '1 kg', 2.49, 3.29, 'Obst'], ['Norma','Mandarinen','', '1 kg', 1.79, null, 'Obst'],
+  ['Penny','Tafeltrauben hell','', '500 g', 1.49, 1.99, 'Obst'],
+  ['Aldi Süd','Frische Vollmilch 3,5 %','Milsani', '1 l', 0.99, null, 'Milchprodukte'], ['Kaufland','H-Milch 1,5 %','Weihenstephan', '1 l', 1.29, 1.79, 'Milchprodukte'],
+  ['Lidl','Deutsche Markenbutter','Meggle', '250 g', 1.79, 2.49, 'Milchprodukte'], ['Penny','Butter','Kerrygold', '250 g', 2.22, 2.99, 'Milchprodukte'],
+  ['Netto','Gouda jung in Scheiben','', '400 g', 1.99, 2.69, 'Käse'], ['Kaufland','Mozzarella','Galbani', '125 g', 0.79, 1.29, 'Käse'],
+  ['Norma','Naturjoghurt 3,5 %','', '500 g', 0.69, null, 'Milchprodukte'], ['Aldi Süd','Freilandeier Gr. M','', '10 Stück', 2.29, null, 'Eier'],
+  ['Lidl','Bodenhaltungseier','', '10 Stück', 1.99, 2.29, 'Eier'],
+  ['Penny','Hähnchenbrustfilet','', '1 kg', 7.99, 10.99, 'Fleisch'], ['Kaufland','Hähnchenschenkel','', '1 kg', 3.49, null, 'Fleisch'],
+  ['Netto','Gemischtes Hackfleisch','', '500 g', 3.33, 4.49, 'Fleisch'], ['Lidl','Rinderhackfleisch','', '500 g', 3.99, null, 'Fleisch'],
+  ['Aldi Süd','Toastbrötchen','Golden Toast', '250 g', 1.19, 1.69, 'Brot'], ['Norma','Mischbrot','', '750 g', 1.49, null, 'Brot'],
+  ['Kaufland','Spaghetti','Barilla', '500 g', 1.11, 1.99, 'Nudeln'], ['Penny','Penne Rigate','', '500 g', 0.79, null, 'Nudeln'],
+  ['Lidl','Caffè Crema ganze Bohnen','Lavazza', '1 kg', 11.99, 16.99, 'Kaffee'], ['Netto','Röstkaffee gemahlen','Jacobs', '500 g', 4.99, 6.99, 'Kaffee'],
+  ['Kaufland','Toilettenpapier 3-lagig','Hakle', '16 Rollen', 6.49, 8.99, 'Drogerie'], ['Aldi Süd','Toilettenpapier 4-lagig','Kokett', '10 Rollen', 3.79, null, 'Drogerie'],
+  ['Penny','Mineralwasser still','Gerolsteiner', '6 × 1 l', 3.99, 5.49, 'Getränke'], ['Norma','Orangensaft','', '1 l', 1.19, null, 'Getränke'],
+].map((r, i) => ({ id: i, store: r[0], name: r[1], brand: r[2], description: r[3], price: r[4], oldPrice: r[5], category: r[6] })) };
+
+const $ = (id) => document.getElementById(id);
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+                set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const eur = (n) => n == null ? '' : n.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+const norm = (s) => (s || '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9 ]+/g, ' ');
+
+let DATA = SAMPLE;
+
+function stem(t) { return t.replace(/(en|n|e|s)$/,''); }
+
+// Punktzahl, wie gut ein Angebot zu einem Wunsch passt (0 = gar nicht)
+function score(offer, wish) {
+  const name = norm(offer.name + ' ' + offer.brand);
+  const all = name + ' ' + norm(offer.description + ' ' + offer.category);
+  const tokens = norm(wish).split(' ').filter(Boolean);
+  if (!tokens.length) return 0;
+  let s = 0;
+  for (const t of tokens) {
+    const st = stem(t);
+    if (name.split(' ').some((w) => w.startsWith(st) || (st.length > 3 && w.includes(st)))) s += 3;
+    else if (all.includes(st)) s += 1;
+    else {
+      const group = GROUPS[t] || GROUPS[st];
+      if (group && group.some((g) => all.includes(g))) s += 1;
+      else return 0;
+    }
+  }
+  return s;
+}
+
+function parseList(text) {
+  return [...new Set(text.split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean))];
+}
+
+function activeStores() { return STORES.filter((s) => store.get('stores', STORES).includes(s)); }
+
+function candidates(wish, allowed) {
+  const isGroup = !!GROUPS[norm(wish).trim()] || !!GROUPS[stem(norm(wish).trim())];
+  const list = DATA.offers.filter((o) => allowed.includes(o.store)).map((o) => ({ o, s: score(o, wish) })).filter((x) => x.s > 0);
+  if (!list.length) return { isGroup, items: [] };
+  const best = Math.max(...list.map((x) => x.s));
+  const items = list.filter((x) => x.s === best || isGroup).map((x) => x.o).sort((a, b) => a.price - b.price);
+  return { isGroup, items };
+}
+
+// Wählt die Kombination aus höchstens k Märkten, die die meisten Wünsche abdeckt und am wenigsten kostet
+function plan(wishes, k) {
+  const allowed = activeStores();
+  const cands = wishes.map((w) => ({ wish: w, ...candidates(w, allowed) }));
+  const subsets = [];
+  const n = allowed.length;
+  for (let m = 1; m < (1 << n); m++) {
+    const sub = allowed.filter((_, i) => m & (1 << i));
+    if (sub.length <= k) subsets.push(sub);
+  }
+  let best = null;
+  for (const sub of subsets) {
+    let covered = 0, total = 0, picks = [];
+    for (const c of cands) {
+      const inSub = c.items.filter((o) => sub.includes(o.store));
+      if (!inSub.length) { picks.push({ ...c, chosen: [] }); continue; }
+      covered++;
+      // Warengruppe (z. B. "Gemüse"): alle Treffer im günstigsten Markt der Auswahl zeigen, sonst nur das billigste
+      const chosen = c.isGroup ? inSub.filter((o) => o.store === inSub[0].store) : [inSub[0]];
+      total += chosen.reduce((a, o) => a + o.price, 0) / (c.isGroup ? chosen.length : 1);
+      picks.push({ ...c, chosen });
+    }
+    const key = [covered, -total, -sub.length];
+    if (!best || key[0] > best.key[0] || (key[0] === best.key[0] && (key[1] > best.key[1] + 1e-9 || (Math.abs(key[1] - best.key[1]) < 1e-9 && key[2] > best.key[2])))) {
+      best = { key, picks };
+    }
+  }
+  return best ? best.picks : cands.map((c) => ({ ...c, chosen: [] }));
+}
+
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) k === 'style' ? e.setAttribute('style', v) : (e[k] = v);
+  for (const kid of kids) if (kid != null) e.append(kid);
+  return e;
+}
+
+function render() {
+  const wishes = parseList($('list').value);
+  store.set('list', $('list').value);
+  const out = $('result');
+  out.replaceChildren();
+  if (!wishes.length) return;
+  const picks = plan(wishes, Number($('maxStores').value));
+  const byStore = new Map();
+  const missing = [];
+  for (const p of picks) {
+    if (!p.chosen.length) { missing.push(p.wish); continue; }
+    for (const o of p.chosen) {
+      if (!byStore.has(o.store)) byStore.set(o.store, []);
+      byStore.get(o.store).push({ wish: p.wish, o, alts: p.isGroup ? [] : p.items.filter((x) => x.store !== o.store).slice(0, 2) });
+    }
+  }
+  let grand = 0, saved = 0;
+  const blocks = [];
+  for (const s of STORES) {
+    if (!byStore.has(s)) continue;
+    const rows = byStore.get(s);
+    const sum = rows.reduce((a, r) => a + r.o.price, 0);
+    grand += sum;
+    saved += rows.reduce((a, r) => a + (r.o.oldPrice ? r.o.oldPrice - r.o.price : 0), 0);
+    const box = el('article', { className: 'store', style: `--store: var(${STORE_VAR[s]})` },
+      el('div', { className: 'store-head' }, el('h2', {}, s), el('span', { className: 'store-sum' }, eur(sum))));
+    for (const r of rows) {
+      const o = r.o;
+      const meta = [o.brand, o.description].filter(Boolean).join(' · ');
+      const valid = o.validTo ? 'bis ' + new Date(o.validTo).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) : '';
+      box.append(el('div', { className: 'item' },
+        el('div', {}, el('div', { className: 'want' }, r.wish),
+          el('div', { className: 'pname' }, o.name, o.loyalty ? el('span', { className: 'badge' }, 'mit App/Karte') : null),
+          el('div', { className: 'meta' }, [meta, valid].filter(Boolean).join(' · '))),
+        el('div', {}, el('div', { className: 'price' }, eur(o.price)), o.oldPrice ? el('div', { className: 'old' }, eur(o.oldPrice)) : null),
+        r.alts.length ? el('div', { className: 'alt' }, 'Sonst: ', ...r.alts.flatMap((a, i) => [i ? ', ' : '', el('b', {}, a.store), ' ' + eur(a.price)])) : null));
+    }
+    blocks.push(box);
+  }
+  const summary = el('div', { className: 'panel' },
+    el('div', { className: 'summary' },
+      el('div', {}, el('label', {}, 'Summe der Angebote'), el('div', { className: 'total' }, eur(grand))),
+      el('div', { className: 'meta' }, `${byStore.size} ${byStore.size === 1 ? 'Markt' : 'Märkte'}`, saved > 0.005 ? el('div', { style: 'color: var(--accent); font-weight:600' }, `Du sparst ca. ${eur(saved)}`) : null)),
+    el('div', { className: 'row' }, el('button', { type: 'button', className: 'ghost', onclick: copyList }, 'Liste kopieren')));
+  out.append(summary, ...blocks);
+  if (missing.length) out.append(el('div', { className: 'missing' }, el('b', {}, 'Diese Woche kein Angebot: '), missing.join(', ')));
+  window._lastPlan = { byStore, missing };
+}
+
+function copyList(ev) {
+  const { byStore, missing } = window._lastPlan || {};
+  if (!byStore) return;
+  let txt = '';
+  for (const [s, rows] of byStore) {
+    txt += `${s}\n` + rows.map((r) => `- ${r.o.name}${r.o.description ? ' (' + r.o.description + ')' : ''}: ${eur(r.o.price)}`).join('\n') + '\n\n';
+  }
+  if (missing.length) txt += `Ohne Angebot: ${missing.join(', ')}\n`;
+  const btn = ev.currentTarget;
+  navigator.clipboard.writeText(txt).then(() => { btn.textContent = 'Kopiert'; }, () => { btn.textContent = 'Kopieren ging nicht'; });
+}
+
+function setupUi() {
+  $('list').value = store.get('list', 'Gemüse\nMilch\nButter\nHähnchen\nKaffee');
+  $('maxStores').value = String(store.get('maxStores', 2));
+  for (const q of QUICK) $('quick').append(el('button', { type: 'button', className: 'chip', onclick: () => {
+    const cur = $('list').value.trim(); $('list').value = (cur ? cur + '\n' : '') + q; render(); } }, '+ ' + q));
+  const chosen = store.get('stores', STORES);
+  for (const s of STORES) {
+    const id = 'st-' + norm(s).replace(/ /g, '');
+    const cb = el('input', { type: 'checkbox', id, checked: chosen.includes(s) });
+    cb.addEventListener('change', () => { store.set('stores', STORES.filter((x) => document.getElementById('st-' + norm(x).replace(/ /g, '')).checked)); render(); });
+    $('storeBoxes').append(el('label', { htmlFor: id }, cb, s));
+  }
+  $('go').onclick = render;
+  $('clear').onclick = () => { $('list').value = ''; render(); };
+  $('maxStores').onchange = () => { store.set('maxStores', Number($('maxStores').value)); render(); };
+}
+
+async function loadData() {
+  try {
+    const res = await fetch('data/offers.json', { cache: 'no-store' });
+    if (res.ok) { const d = await res.json(); if (d.offers?.length) DATA = d; }
+  } catch {}
+  if (DATA.sample) {
+    $('dataNotice').textContent = 'Beispieldaten: Die Preise hier sind erfunden, damit du die App ausprobieren kannst. Echte Wochenangebote kommen, sobald der wöchentliche Abruf läuft.';
+  } else {
+    const d = new Date(DATA.fetchedAt);
+    $('dataNotice').textContent = `${DATA.offers.length} echte Angebote für PLZ ${DATA.zipCode}, Stand ${d.toLocaleDateString('de-DE')} ${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}. Preise ohne Gewähr.`;
+  }
+  $('foot').textContent = 'Angebotsdaten über Marktguru, nur zur privaten Nutzung. Preise und Verfügbarkeit können je nach Filiale abweichen.';
+}
+
+setupUi();
+loadData().then(render);
+</script>
