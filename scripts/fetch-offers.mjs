@@ -57,10 +57,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const keys = await getKeys();
 const byId = new Map();
+const seenRetailers = new Set();
 for (const term of TERMS) {
   try {
     const results = await search(keys, term);
     for (const o of results) {
+      (o.advertisers || []).forEach((a) => seenRetailers.add(a.uniqueName));
       const adv = (o.advertisers || []).find((a) => STORES[a.uniqueName]);
       if (!adv || byId.has(o.id)) continue;
       const v = (o.validityDates || [])[0] || {};
@@ -91,4 +93,5 @@ for (const term of TERMS) {
 await mkdir('data', { recursive: true });
 const out = { zipCode: ZIP, fetchedAt: new Date().toISOString(), source: 'marktguru', offers: [...byId.values()] };
 await writeFile('data/offers.json', JSON.stringify(out));
+console.log('Gesehene Märkte:', [...seenRetailers].sort().join(', '));
 console.log(`Fertig: ${out.offers.length} Angebote gespeichert.`);
