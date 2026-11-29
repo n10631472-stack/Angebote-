@@ -104,15 +104,16 @@ const STORES = ['Aldi Süd', 'Lidl', 'Kaufland', 'Netto', 'Norma', 'Penny'];
 const STORE_VAR = { 'Aldi Süd': '--s-aldi', 'Lidl': '--s-lidl', 'Kaufland': '--s-kaufland', 'Netto': '--s-netto', 'Norma': '--s-norma', 'Penny': '--s-penny' };
 const QUICK = ['Gemüse', 'Obst', 'Milch', 'Butter', 'Käse', 'Eier', 'Brot', 'Hähnchen', 'Hackfleisch', 'Nudeln', 'Kaffee', 'Toilettenpapier'];
 
-// Begriffe, die eine ganze Warengruppe meinen
+// Begriffe, die eine ganze Warengruppe meinen (verglichen mit der Kategorie des Angebots)
 const GROUPS = {
-  gemuese: ['tomate', 'gurke', 'paprika', 'zwiebel', 'kartoffel', 'karotte', 'moehre', 'salat', 'brokkoli', 'zucchini', 'pilz', 'champignon', 'kohl', 'lauch', 'gemuese'],
-  obst: ['apfel', 'aepfel', 'banane', 'birne', 'traube', 'orange', 'mandarine', 'clementine', 'beere', 'kiwi', 'avocado', 'zitrone', 'obst'],
-  fleisch: ['haehnchen', 'huhn', 'hack', 'schwein', 'rind', 'steak', 'schnitzel', 'pute', 'fleisch'],
-  getraenke: ['wasser', 'saft', 'cola', 'limo', 'bier', 'wein', 'getraenk'],
-  drogerie: ['shampoo', 'duschgel', 'zahnpasta', 'deo', 'seife', 'waschmittel', 'spuelmittel', 'toilettenpapier', 'kuechenrolle'],
+  gemuese: ['gemuese', 'tomat', 'gurk', 'paprika', 'zwiebel', 'kartoffel', 'karott', 'moehr', 'salat', 'brokkoli', 'kohl', 'pilz', 'champignon', 'zucchini', 'lauch', 'spargel'],
+  obst: ['obst', 'aepfel', 'apfel', 'birn', 'banan', 'traub', 'beer', 'zitrusfruecht', 'fruecht', 'kiwi', 'avocado', 'mandarin', 'orang'],
+  fleisch: ['fleisch', 'gefluegel', 'hackfleisch', 'rindfleisch', 'schweinefleisch'],
+  getraenke: ['wasser', 'saft', 'softdrink', 'bier', 'wein', 'getraenk', 'limonad'],
+  drogerie: ['duschgel', 'shampoo', 'zahnpasta', 'deo', 'waschmittel', 'spuelmittel', 'toilettenpapier', 'kuechenroll', 'seif'],
 };
-
+const HINTS = { haehnch: 'gefluegel', huhn: 'gefluegel', pute: 'gefluegel', hack: 'hackfleisch', hackfleisch: 'hackfleisch', nudel: 'nudeln', klopapier: 'toilettenpapier' };
+const GROUP_EXCLUDE = ['konserv', 'trocken', 'tiefkuehl', 'chips', 'gewuerz', 'aufstrich', 'dips'];
 // BEISPIELDATEN: erfundene Preise, nur damit man die App ausprobieren kann.
 const SAMPLE = { sample: true, fetchedAt: null, offers: [
   ['Aldi Süd','Rispentomaten','', '1 kg', 1.99, 2.79, 'Gemüse'], ['Lidl','Rispentomaten','', '500 g', 1.29, null, 'Gemüse'],
@@ -145,24 +146,40 @@ const norm = (s) => (s || '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 
 
 let DATA = SAMPLE;
 
-function stem(t) { return t.replace(/(en|n|e|s)$/,''); }
+function stem(t) { return t.length > 4 ? t.replace(/(en|n|e|s)$/, '') : t; }
+const words = (t) => norm(t).split(' ').filter(Boolean).map(stem);
+
+// 3 = Wort passt genau oder als Wortende (Voll-milch), 1 = nur Wortanfang (Butter-milch), 0 = nicht
+function wordMatch(list, st) {
+  if (list.some((w) => w === st || (st.length >= 3 && w.endsWith(st)))) return 3;
+  if (list.some((w) => st.length >= 3 && w.startsWith(st))) return 1;
+  return 0;
+}
+
+function groupOf(wish) { const k = norm(wish).trim(); return GROUPS[k] || GROUPS[stem(k)] || null; }
 
 // Punktzahl, wie gut ein Angebot zu einem Wunsch passt (0 = gar nicht)
 function score(offer, wish) {
-  const name = norm(offer.name + ' ' + offer.brand);
-  const all = name + ' ' + norm(offer.description + ' ' + offer.category);
-  const tokens = norm(wish).split(' ').filter(Boolean);
+  const cat = words(offer.category), name = words(offer.name + ' ' + offer.brand), desc = words(offer.description);
+  const group = groupOf(wish);
+  if (group) {
+    const catText = norm(offer.category);
+    if (GROUP_EXCLUDE.some((x) => catText.includes(x))) return 0;
+    return cat.some((w) => group.some((g) => w.endsWith(g) || w.startsWith(g))) ? 5 : 0;
+  }
+  const tokens = words(wish);
   if (!tokens.length) return 0;
+  const cats = offer.category.split(',').map((c) => words(c));
   let s = 0;
   for (const t of tokens) {
-    const st = stem(t);
-    if (name.split(' ').some((w) => w.startsWith(st) || (st.length > 3 && w.includes(st)))) s += 3;
-    else if (all.includes(st)) s += 1;
-    else {
-      const group = GROUPS[t] || GROUPS[st];
-      if (group && group.some((g) => all.includes(g))) s += 1;
-      else return 0;
-    }
+    let c = 0;
+    if (cats.some((cw) => cw.length === 1 && cw[0] === t)) c = 6;          // Kategorie heißt genau so ("Milch")
+    else if (cats.some((cw) => wordMatch(cw, t))) c = 2;                   // Kategorie enthält das Wort ("Eier-Teigwaren")
+    if (HINTS[t] && cats.some((cw) => cw.includes(HINTS[t]))) c = Math.max(c, 4);
+    const exact = name.includes(t) ? 3 : 0;
+    const n = exact || (wordMatch(name, t) === 3 ? 2 : wordMatch(name, t) === 1 ? 1 : 0) || (wordMatch(desc, t) ? 1 : 0);
+    if (!c && !n) return 0;
+    s += c + n;
   }
   return s;
 }
@@ -174,11 +191,11 @@ function parseList(text) {
 function activeStores() { return STORES.filter((s) => store.get('stores', STORES).includes(s)); }
 
 function candidates(wish, allowed) {
-  const isGroup = !!GROUPS[norm(wish).trim()] || !!GROUPS[stem(norm(wish).trim())];
+  const isGroup = !!groupOf(wish);
   const list = DATA.offers.filter((o) => allowed.includes(o.store)).map((o) => ({ o, s: score(o, wish) })).filter((x) => x.s > 0);
   if (!list.length) return { isGroup, items: [] };
   const best = Math.max(...list.map((x) => x.s));
-  const items = list.filter((x) => x.s === best || isGroup).map((x) => x.o).sort((a, b) => a.price - b.price);
+  const items = list.filter((x) => x.s === best).map((x) => x.o).sort((a, b) => a.price - b.price);
   return { isGroup, items };
 }
 
@@ -200,8 +217,8 @@ function plan(wishes, k) {
       if (!inSub.length) { picks.push({ ...c, chosen: [] }); continue; }
       covered++;
       // Warengruppe (z. B. "Gemüse"): alle Treffer im günstigsten Markt der Auswahl zeigen, sonst nur das billigste
-      const chosen = c.isGroup ? inSub.filter((o) => o.store === inSub[0].store) : [inSub[0]];
-      total += chosen.reduce((a, o) => a + o.price, 0) / (c.isGroup ? chosen.length : 1);
+      const chosen = c.isGroup ? inSub.filter((o) => o.store === inSub[0].store).slice(0, 6) : [inSub[0]];
+      total += chosen[0].price;
       picks.push({ ...c, chosen });
     }
     const key = [covered, -total, -sub.length];
@@ -229,10 +246,10 @@ function render() {
   const byStore = new Map();
   const missing = [];
   for (const p of picks) {
-    if (!p.chosen.length) { missing.push(p.wish); continue; }
+    if (!p.chosen.length) { missing.push(p.items.length ? `${p.wish} (nur bei ${p.items[0].store}, ${eur(p.items[0].price)})` : p.wish); continue; }
     for (const o of p.chosen) {
       if (!byStore.has(o.store)) byStore.set(o.store, []);
-      byStore.get(o.store).push({ wish: p.wish, o, alts: p.isGroup ? [] : p.items.filter((x) => x.store !== o.store).slice(0, 2) });
+      byStore.get(o.store).push({ wish: p.wish, o, extra: p.isGroup && o !== p.chosen[0], alts: p.isGroup ? [] : p.items.filter((x) => x.store !== o.store).slice(0, 2) });
     }
   }
   let grand = 0, saved = 0;
@@ -240,9 +257,9 @@ function render() {
   for (const s of STORES) {
     if (!byStore.has(s)) continue;
     const rows = byStore.get(s);
-    const sum = rows.reduce((a, r) => a + r.o.price, 0);
+    const sum = rows.filter((r) => !r.extra).reduce((a, r) => a + r.o.price, 0);
     grand += sum;
-    saved += rows.reduce((a, r) => a + (r.o.oldPrice ? r.o.oldPrice - r.o.price : 0), 0);
+    saved += rows.filter((r) => !r.extra).reduce((a, r) => a + (r.o.oldPrice ? r.o.oldPrice - r.o.price : 0), 0);
     const box = el('article', { className: 'store', style: `--store: var(${STORE_VAR[s]})` },
       el('div', { className: 'store-head' }, el('h2', {}, s), el('span', { className: 'store-sum' }, eur(sum))));
     for (const r of rows) {
@@ -250,21 +267,21 @@ function render() {
       const meta = [o.brand, o.description].filter(Boolean).join(' · ');
       const valid = o.validTo ? 'bis ' + new Date(o.validTo).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) : '';
       box.append(el('div', { className: 'item' },
-        el('div', {}, el('div', { className: 'want' }, r.wish),
+        el('div', {}, el('div', { className: 'want' }, r.extra ? r.wish + ' · weitere Auswahl' : r.wish),
           el('div', { className: 'pname' }, o.name, o.loyalty ? el('span', { className: 'badge' }, 'mit App/Karte') : null),
           el('div', { className: 'meta' }, [meta, valid].filter(Boolean).join(' · '))),
-        el('div', {}, el('div', { className: 'price' }, eur(o.price)), o.oldPrice ? el('div', { className: 'old' }, eur(o.oldPrice)) : null),
+        el('div', {}, el('div', { className: 'price', style: r.extra ? 'color: var(--muted)' : '' }, eur(o.price)), o.oldPrice ? el('div', { className: 'old' }, eur(o.oldPrice)) : null),
         r.alts.length ? el('div', { className: 'alt' }, 'Sonst: ', ...r.alts.flatMap((a, i) => [i ? ', ' : '', el('b', {}, a.store), ' ' + eur(a.price)])) : null));
     }
     blocks.push(box);
   }
   const summary = el('div', { className: 'panel' },
     el('div', { className: 'summary' },
-      el('div', {}, el('label', {}, 'Summe der Angebote'), el('div', { className: 'total' }, eur(grand))),
+      el('div', {}, el('label', {}, 'Summe (bei Warengruppen nur das günstigste)'), el('div', { className: 'total' }, eur(grand))),
       el('div', { className: 'meta' }, `${byStore.size} ${byStore.size === 1 ? 'Markt' : 'Märkte'}`, saved > 0.005 ? el('div', { style: 'color: var(--accent); font-weight:600' }, `Du sparst ca. ${eur(saved)}`) : null)),
     el('div', { className: 'row' }, el('button', { type: 'button', className: 'ghost', onclick: copyList }, 'Liste kopieren')));
   out.append(summary, ...blocks);
-  if (missing.length) out.append(el('div', { className: 'missing' }, el('b', {}, 'Diese Woche kein Angebot: '), missing.join(', ')));
+  if (missing.length) out.append(el('div', { className: 'missing' }, el('b', {}, 'Nicht in deinen gewählten Märkten im Angebot: '), missing.join(', ')));
   window._lastPlan = { byStore, missing };
 }
 
