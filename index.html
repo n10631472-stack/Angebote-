@@ -61,6 +61,15 @@ button.ghost { background: transparent; color: var(--accent); border: 1px solid 
 .alt b { color: var(--fg); font-weight: 600; }
 .missing { background: var(--surface); border: 1px dashed var(--line); border-radius: 14px; padding: 12px 16px; color: var(--muted); }
 .foot { color: var(--muted); font-size: 0.82rem; }
+.tag { display: inline-block; font-size: 0.7rem; font-weight: 600; padding: 1px 7px; border-radius: 6px; margin-left: 6px; vertical-align: 2px; }
+.tag.deal { background: var(--accent); color: var(--accent-fg); }
+.tag.reg { border: 1px solid var(--line); color: var(--muted); }
+.own-form { display: grid; grid-template-columns: 1fr auto 6.5rem auto; gap: 8px; align-items: center; }
+.own-form input { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; min-width: 0; width: 100%; }
+@media (max-width: 480px) { .own-form { grid-template-columns: 1fr 1fr; } }
+.own-list { display: flex; flex-direction: column; gap: 4px; }
+.own-row { display: flex; justify-content: space-between; gap: 8px; align-items: center; font-size: 0.9rem; }
+.own-row button { padding: 2px 10px; }
 .badge { display: inline-block; font-size: 0.7rem; padding: 1px 6px; border-radius: 6px; background: var(--warn-bg); color: var(--warn-fg); margin-left: 4px; }
 @media (prefers-reduced-motion: no-preference) { .store { animation: in .25s ease-out both; } @keyframes in { from { transform: translateY(4px); } to { transform: none; } } }
 </style>
@@ -91,6 +100,17 @@ button.ghost { background: transparent; color: var(--accent); border: 1px solid 
     <details>
       <summary class="foot">Märkte auswählen</summary>
       <div class="stores" id="storeBoxes" style="margin-top:8px"></div>
+    </details>
+    <details id="ownBox">
+      <summary class="foot">Meine Normalpreise (für Sachen ohne Angebot)</summary>
+      <p class="foot" style="margin:8px 0">Trag hier ein, was du regelmäßig kaufst und was es normal kostet. Die App nimmt diesen Preis, wenn es kein Angebot gibt. Wird nur auf diesem Gerät gespeichert.</p>
+      <form class="own-form" id="ownForm">
+        <input id="ownName" placeholder="z. B. Haferflocken" aria-label="Produkt" required>
+        <select id="ownStore" aria-label="Markt"></select>
+        <input id="ownPrice" inputmode="decimal" placeholder="Preis €" aria-label="Preis in Euro" required>
+        <button type="submit">Speichern</button>
+      </form>
+      <div class="own-list" id="ownList" style="margin-top:8px"></div>
     </details>
   </section>
 
@@ -188,14 +208,19 @@ function parseList(text) {
   return [...new Set(text.split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean))];
 }
 
+let REGULAR = []; // Normalpreise aus data/regular.json (z. B. Aldi Süd)
+function ownPrices() { return store.get('ownPrices', []).map((x, i) => ({ id: 'own' + i, store: x.store, name: x.name, brand: '', description: 'dein eingetragener Preis', category: x.name, price: x.price, regular: true, own: true })); }
+function allItems() { return [...DATA.offers, ...REGULAR, ...ownPrices()]; }
+
 function activeStores() { return STORES.filter((s) => store.get('stores', STORES).includes(s)); }
 
 function candidates(wish, allowed) {
   const isGroup = !!groupOf(wish);
-  const list = DATA.offers.filter((o) => allowed.includes(o.store)).map((o) => ({ o, s: score(o, wish) })).filter((x) => x.s > 0);
-  if (!list.length) return { isGroup, items: [] };
-  const best = Math.max(...list.map((x) => x.s));
-  const items = list.filter((x) => x.s === best).map((x) => x.o).sort((a, b) => a.price - b.price);
+  const list = allItems().filter((o) => allowed.includes(o.store)).map((o) => ({ o, s: score(o, wish) })).filter((x) => x.s > 0);
+  // Angebote zuerst (nach Preis), danach Normalpreise als Ersatz
+  const pick = (arr) => { if (!arr.length) return []; const b = Math.max(...arr.map((x) => x.s)); return arr.filter((x) => x.s === b).map((x) => x.o).sort((a, c) => a.price - c.price); };
+  const own = list.filter((x) => x.o.own);
+  const items = [...pick(list.filter((x) => !x.o.regular)), ...pick(own.length ? own : list.filter((x) => x.o.regular))];
   return { isGroup, items };
 }
 
@@ -268,7 +293,7 @@ function render() {
       const valid = o.validTo ? 'bis ' + new Date(o.validTo).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) : '';
       box.append(el('div', { className: 'item' },
         el('div', {}, el('div', { className: 'want' }, r.extra ? r.wish + ' · weitere Auswahl' : r.wish),
-          el('div', { className: 'pname' }, o.name, o.loyalty ? el('span', { className: 'badge' }, 'mit App/Karte') : null),
+          el('div', { className: 'pname' }, o.name, o.regular ? el('span', { className: 'tag reg' }, o.own ? 'dein Preis' : 'Normalpreis') : el('span', { className: 'tag deal' }, 'Angebot'), o.loyalty ? el('span', { className: 'badge' }, 'mit App/Karte') : null),
           el('div', { className: 'meta' }, [meta, valid].filter(Boolean).join(' · '))),
         el('div', {}, el('div', { className: 'price', style: r.extra ? 'color: var(--muted)' : '' }, eur(o.price)), o.oldPrice ? el('div', { className: 'old' }, eur(o.oldPrice)) : null),
         r.alts.length ? el('div', { className: 'alt' }, 'Sonst: ', ...r.alts.flatMap((a, i) => [i ? ', ' : '', el('b', {}, a.store), ' ' + eur(a.price)])) : null));
@@ -309,9 +334,29 @@ function setupUi() {
     cb.addEventListener('change', () => { store.set('stores', STORES.filter((x) => document.getElementById('st-' + norm(x).replace(/ /g, '')).checked)); render(); });
     $('storeBoxes').append(el('label', { htmlFor: id }, cb, s));
   }
+  for (const s of STORES) $('ownStore').append(el('option', { value: s }, s));
+  $('ownForm').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const price = parseFloat($('ownPrice').value.replace(',', '.'));
+    const name = $('ownName').value.trim();
+    if (!name || !(price > 0)) return;
+    const list = store.get('ownPrices', []).filter((x) => !(norm(x.name) === norm(name) && x.store === $('ownStore').value));
+    list.push({ name, store: $('ownStore').value, price });
+    store.set('ownPrices', list);
+    $('ownName').value = ''; $('ownPrice').value = '';
+    renderOwn(); render();
+  });
+  renderOwn();
   $('go').onclick = render;
   $('clear').onclick = () => { $('list').value = ''; render(); };
   $('maxStores').onchange = () => { store.set('maxStores', Number($('maxStores').value)); render(); };
+}
+
+function renderOwn() {
+  const list = store.get('ownPrices', []);
+  $('ownList').replaceChildren(...list.map((x, i) => el('div', { className: 'own-row' },
+    el('span', {}, `${x.name} · ${x.store} · ${eur(x.price)}`),
+    el('button', { type: 'button', className: 'ghost', onclick: () => { const l = store.get('ownPrices', []); l.splice(i, 1); store.set('ownPrices', l); renderOwn(); render(); } }, 'Löschen'))));
 }
 
 async function loadData() {
@@ -319,11 +364,15 @@ async function loadData() {
     const res = await fetch('data/offers.json', { cache: 'no-store' });
     if (res.ok) { const d = await res.json(); if (d.offers?.length) DATA = d; }
   } catch {}
+  try {
+    const res = await fetch('data/regular.json', { cache: 'no-store' });
+    if (res.ok) { const d = await res.json(); REGULAR = (d.items || []).map((x) => ({ ...x, regular: true })); }
+  } catch {}
   if (DATA.sample) {
     $('dataNotice').textContent = 'Beispieldaten: Die Preise hier sind erfunden, damit du die App ausprobieren kannst. Echte Wochenangebote kommen, sobald der wöchentliche Abruf läuft.';
   } else {
     const d = new Date(DATA.fetchedAt);
-    $('dataNotice').textContent = `${DATA.offers.length} echte Angebote für PLZ ${DATA.zipCode}, Stand ${d.toLocaleDateString('de-DE')} ${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}. Preise ohne Gewähr.`;
+    $('dataNotice').textContent = `${DATA.offers.length} echte Angebote für PLZ ${DATA.zipCode}, Stand ${d.toLocaleDateString('de-DE')} ${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}. Preise ohne Gewähr.` + (REGULAR.length ? ` Dazu ${REGULAR.length} Normalpreise.` : '');
   }
   $('foot').textContent = 'Angebotsdaten über Marktguru, nur zur privaten Nutzung. Preise und Verfügbarkeit können je nach Filiale abweichen.';
 }
