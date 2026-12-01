@@ -1,7 +1,5 @@
 name: Aldi-Normalpreise holen
 on:
-  schedule:
-    - cron: '30 5 * * 1'   # montags
   workflow_dispatch:
     inputs:
       debug:
